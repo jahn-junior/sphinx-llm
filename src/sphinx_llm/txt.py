@@ -130,7 +130,6 @@ class MarkdownGenerator:
 
             # Create sitemap in llms.txt
             self.create_sitemap()
-            self._end = time.perf_counter()
         finally:
             # Clean up temporary build directory
             if self.md_build_dir.exists():
