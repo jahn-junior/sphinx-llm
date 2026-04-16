@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from importlib.metadata import PackageNotFoundError, metadata
 from pathlib import Path
 from typing import Any, Union
@@ -40,6 +41,8 @@ class MarkdownGenerator:
             mode="w", delete=False, prefix="sphinx_llm_output_", suffix=".log"
         )
         self.parallel = None
+        self._start: float = 0
+        self._end: float = 0
 
     def setup(self):
         """Set up the extension."""
@@ -47,6 +50,7 @@ class MarkdownGenerator:
 
     def build_llms_txt(self, app: Sphinx):
         """Generate markdown files using sphinx_markdown_builder and concatenate them into llms.txt."""
+        self._start = time.perf_counter()
         if not getattr(self.app.config, "llms_txt_enabled", True):
             logger.info(
                 "llms.txt generation is disabled (llms_txt_enabled=False), skipping..."
@@ -90,6 +94,7 @@ class MarkdownGenerator:
         # Once the primary build is finished, combine the markdown files
         self.app.connect("build-finished", self.combine_builds, priority=101)
 
+
     def combine_builds(self, app: Sphinx, exception: Union[Exception, None]):
         """Combine the markdown files into llms-full.txt and llms.txt and merge the build outputs together."""
         if exception:
@@ -125,10 +130,15 @@ class MarkdownGenerator:
 
             # Create sitemap in llms.txt
             self.create_sitemap()
+            self._end = time.perf_counter()
         finally:
             # Clean up temporary build directory
             if self.md_build_dir.exists():
                 shutil.rmtree(self.md_build_dir)
+
+        self._end = time.perf_counter()
+        logger.info(f"Time to generate artifacts: {self._end - self._start:.6f} seconds")
+
 
     def build_markdown_files(self, *_):
         # Create temporary markdown build directory
@@ -290,6 +300,7 @@ class MarkdownGenerator:
 
     def build_llms_full_txt(self):
         # Concatenate all markdown files into llms-full.txt
+        start = time.perf_counter()
         llms_txt_path = self.outdir / "llms-full.txt"
         with open(llms_txt_path, "w", encoding="utf-8") as llms_txt:
             # Sort files to ensure index.html.md comes first
@@ -304,6 +315,7 @@ class MarkdownGenerator:
                     llms_txt.write(f.read())
                     llms_txt.write("\n\n")
         logger.info(f"Concatenated full context into: {llms_txt_path}")
+
 
     def get_project_description(self) -> str:
         """Get the description of the project."""
